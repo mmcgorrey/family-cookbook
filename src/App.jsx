@@ -10,6 +10,7 @@ import Recipe from "./screens/Recipe";
 import Plan from "./screens/Plan";
 import List from "./screens/List";
 import Collections from "./screens/Collections";
+import RunOfShow from "./screens/RunOfShow";
 import RecipeForm from "./sheets/RecipeForm";
 import Import from "./sheets/Import";
 import Cooked from "./sheets/Cooked";
@@ -29,6 +30,7 @@ export default function App() {
   const [shopping, setShopping] = useState([]);
   const [mealPlan, setMealPlan] = useState({});
   const [meta, setMeta] = useState(EMPTY_META);
+  const [cookPlans, setCookPlans] = useState([]);
 
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [toast, setToast] = useState(null);
@@ -47,6 +49,10 @@ export default function App() {
 
   useEffect(() => onSnapshot(collection(db, "collections"), (snap) => {
     setCollections(snap.docs.map((d) => ({ recipeIds: [], ...d.data() })));
+  }), []);
+
+  useEffect(() => onSnapshot(collection(db, "cookplans"), (snap) => {
+    setCookPlans(snap.docs.map((d) => ({ steps: [], done: {}, recipeIds: [], ...d.data() })).filter((p) => p.id));
   }), []);
 
   useEffect(() => {
@@ -162,7 +168,22 @@ export default function App() {
       </div>
     );
   } else if (route.name === "plan") {
-    screen = <Plan recipes={recipes} mealPlan={mealPlan} onChange={changePlan} onAddWeekToList={addToList} />;
+    screen = <Plan recipes={recipes} mealPlan={mealPlan} cookPlans={cookPlans} onChange={changePlan} onAddWeekToList={addToList} />;
+  } else if (route.name === "cook") {
+    const plan = cookPlans.find((p) => p.id === route.id);
+    screen = plan ? (
+      <RunOfShow key={plan.id} plan={plan} recipes={recipes}
+        onToggle={(stepId, done) => {
+          setCookPlans((list) => list.map((p) => (p.id === plan.id ? { ...p, done: { ...p.done, [stepId]: done } } : p)));
+          store.setCookStepDone(plan.id, stepId, done);
+        }}
+        onDelete={() => { store.deleteCookPlan(plan.id); navigate("/plan", { replace: true }); setToast({ text: "Cook plan deleted" }); }} />
+    ) : (
+      <div className="screen">
+        <Empty title="This cook plan is not here anymore">It may have been deleted.</Empty>
+        <button type="button" className="btn primary wide" onClick={() => navigate("/plan", { replace: true })}>Back to the plan</button>
+      </div>
+    );
   } else if (route.name === "list") {
     screen = <List recipes={recipes} items={shopping} household={household}
       onRemove={(id) => setShoppingAndSave(shopping.filter((s) => s.id !== id))} onClear={() => setShoppingAndSave([])} />;
@@ -181,7 +202,7 @@ export default function App() {
     <div className="app">
       {screen}
 
-      {route.name !== "recipe" && <TabBar active={route.name} listCount={shopping.length} onAdd={() => setSheet({ kind: "add" })} />}
+      {route.name !== "recipe" && <TabBar active={route.name === "cook" ? "plan" : route.name} listCount={shopping.length} onAdd={() => setSheet({ kind: "add" })} />}
       <Toast toast={sheet ? null : toast} onDone={clearToast} />
 
       {sheet?.kind === "add" && (

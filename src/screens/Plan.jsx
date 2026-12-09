@@ -4,7 +4,7 @@ import { linkProps } from "../router";
 import { DAYS, ConfirmButton, todayName } from "../ui";
 import { PickRecipes } from "../sheets/Pickers";
 
-export default function Plan({ recipes, mealPlan, onChange, onAddWeekToList }) {
+export default function Plan({ recipes, mealPlan, cookPlans = [], onChange, onAddWeekToList }) {
   const [addingDay, setAddingDay] = useState(null);
   const byId = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
   const today = todayName();
@@ -49,6 +49,25 @@ export default function Plan({ recipes, mealPlan, onChange, onAddWeekToList }) {
       <button type="button" className="btn primary wide" disabled={plannedIds.length === 0} onClick={() => onAddWeekToList(plannedIds)}>
         Add this week to the shopping list
       </button>
+
+      {cookPlans.length > 0 && (
+        <div className="section" style={{ paddingTop: 6 }}>
+          <h2 className="label">Cook plans from Claude</h2>
+          {[...cookPlans].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map((p) => {
+            const done = p.steps.filter((st) => p.done[st.id]).length;
+            const sub = ["Run of show", p.serveAt ? `on the table at ${p.serveAt}` : "", `${done} of ${p.steps.length} done`].filter(Boolean).join(" · ");
+            return (
+              <a key={p.id} className="col-card" style={{ flexDirection: "row", alignItems: "center", color: "var(--text)" }} {...linkProps(`/cook/${encodeURIComponent(p.id)}`)}>
+                <span className="stack">
+                  <span style={{ fontSize: 16, fontWeight: 600 }}>{p.title}</span>
+                  <span className="muted" style={{ fontSize: 13 }}>{sub}</span>
+                </span>
+                <Icon name="right" style={{ color: "var(--muted)", flexShrink: 0 }} />
+              </a>
+            );
+          })}
+        </div>
+      )}
 
       {addingDay && (
         <PickRecipes title={`Add to ${addingDay}`} recipes={recipes} exclude={mealPlan[addingDay] || []}

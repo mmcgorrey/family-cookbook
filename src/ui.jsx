@@ -119,3 +119,31 @@ export function Empty({ title, children }) {
     </div>
   );
 }
+
+/** Keeps the phone awake while cooking, and re-arms after switching apps. */
+export function useWakeLock() {
+  const supported = typeof navigator !== "undefined" && "wakeLock" in navigator;
+  const [on, setOn] = useState(false);
+  const lock = useRef(null);
+  useEffect(() => {
+    if (!on || !supported) return undefined;
+    let cancelled = false;
+    const acquire = async () => {
+      try {
+        const l = await navigator.wakeLock.request("screen");
+        if (cancelled) { l.release(); return; }
+        lock.current = l;
+      } catch { setOn(false); }
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") acquire(); };
+    acquire();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      lock.current?.release().catch(() => {});
+      lock.current = null;
+    };
+  }, [on, supported]);
+  return { supported, on, toggle: () => setOn((v) => !v) };
+}

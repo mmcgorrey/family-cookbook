@@ -198,3 +198,18 @@ input[type="checkbox"]:checked::after { transform: translateY(-1px) rotate(-45de
 .empty-title { color: var(--text); font-size: 17px; font-weight: 600; margin-bottom: 4px; }
 .saved { display: inline-flex; align-items: center; gap: 6px; }
 .saved svg { color: var(--ok); }
+
+/* ─── Run of show ─── */
+.progress { height: 6px; border-radius: 3px; background: #2e251d; overflow: hidden; }
+.progress > div { height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.2s ease; }
+.show-step { display: flex; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid transparent; cursor: pointer; }
+.show-step .when { width: 62px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.show-step .when span { font-size: 11px; letter-spacing: 0.06em; }
+.show-step .task { font-size: 15px; line-height: 1.35; }
+.show-step .sub { font-size: 13px; color: var(--muted); }
+.show-step.now { background: #2a1f17; border-color: var(--accent); padding: 12px; }
+.show-step.now .when { color: var(--accent); font-weight: 700; }
+.show-step.now .task { font-size: 16px; font-weight: 600; }
+.show-step.now .sub { color: var(--text-2); }
+.show-step.done { background: none; color: var(--muted); }
+.show-step.done .task { text-decoration: line-through; }

@@ -1,41 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { goBack } from "../router";
 import { kitchenAmount, shortUnit } from "../amounts";
-import { Segmented, Empty, fmtDate } from "../ui";
+import { Segmented, Empty, fmtDate, useWakeLock } from "../ui";
 
 // "20 minutes" -> "20 min" so times fit their tile; nothing else about the text changes.
 const shortTime = (t) => String(t || "").replace(/\bminutes?\b|\bmins\b/gi, "min").replace(/\bhours?\b|\bhrs\b/gi, "hr").trim() || "—";
 
 const loadChecked = (id) => { try { return JSON.parse(sessionStorage.getItem(`ing:${id}`)) || {}; } catch { return {}; } };
-
-/** Keeps the phone awake while cooking, and re-arms after switching apps. */
-function useWakeLock() {
-  const supported = typeof navigator !== "undefined" && "wakeLock" in navigator;
-  const [on, setOn] = useState(false);
-  const lock = useRef(null);
-  useEffect(() => {
-    if (!on || !supported) return undefined;
-    let cancelled = false;
-    const acquire = async () => {
-      try {
-        const l = await navigator.wakeLock.request("screen");
-        if (cancelled) { l.release(); return; }
-        lock.current = l;
-      } catch { setOn(false); }
-    };
-    const onVisible = () => { if (document.visibilityState === "visible") acquire(); };
-    acquire();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", onVisible);
-      lock.current?.release().catch(() => {});
-      lock.current = null;
-    };
-  }, [on, supported]);
-  return { supported, on, toggle: () => setOn((v) => !v) };
-}
 
 export default function Recipe({ recipe, inList, onUpdate, onAddToList, onPlan, onCooked, onEdit, onTag }) {
   const [tab, setTab] = useState("ingredients");

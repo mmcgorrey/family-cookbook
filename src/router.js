@@ -6,6 +6,7 @@
 //   /plan             meal plan
 //   /list             shopping list
 //   /go-to            Go-To meals and collections
+//   /cook/<id>        a run of show saved by Claude
 
 import { useSyncExternalStore } from "react";
 
@@ -52,6 +53,8 @@ export function parseRoute(path) {
   const clean = path.replace(/\/+$/, "") || "/";
   const recipe = clean.match(/^\/recipe\/([^/]+)$/);
   if (recipe) return { name: "recipe", id: decodeURIComponent(recipe[1]) };
+  const cook = clean.match(/^\/cook\/([^/]+)$/);
+  if (cook) return { name: "cook", id: decodeURIComponent(cook[1]) };
   if (clean === "/plan") return { name: "plan" };
   if (clean === "/list") return { name: "list" };
   if (clean === "/go-to") return { name: "goto" };

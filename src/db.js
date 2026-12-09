@@ -14,6 +14,11 @@ export const saveShopping = (household, items) => attempt("Save shopping", setDo
 export const saveMealPlan = (household, days) => attempt("Save meal plan", setDoc(doc(db, "households", `${household}-mealplan`), { days: clean(days) }));
 export const saveHouseholdMeta = (household, meta) => attempt("Save household", setDoc(doc(db, "households", `${household}-meta`), clean(meta)));
 
+// Cook plans (runs of show) are written by Claude through the connector. The app
+// only ticks steps off, one key at a time so two phones never overwrite each other.
+export const setCookStepDone = (planId, stepId, done) => attempt("Save step", setDoc(doc(db, "cookplans", planId), { done: { [stepId]: !!done } }, { merge: true }));
+export const deleteCookPlan = (id) => attempt("Delete cook plan", deleteDoc(doc(db, "cookplans", id)));
+
 export const uid = (prefix = "r") => prefix + Math.random().toString(36).slice(2, 9);
 
 // ─── Small on-device preferences ───
