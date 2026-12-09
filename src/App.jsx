@@ -1,90 +1,9 @@
-import { useState, useEffect, useMemo } from "react";
+import { memo, useState, useEffect, useMemo, useCallback, useDeferredValue } from "react";
 import { db, collection, doc, setDoc, deleteDoc, onSnapshot } from "./firebase";
-
-// ─── Seed Data ───
-const SEED_RECIPES = [
-  {
-    id: "r1", title: "Smoked Brisket", mealType: "Main", tags: ["Brisket BBQ", "Proteins", "Weekend Project"],
-    servings: 8, prepTime: "30 min", cookTime: "12-14 hrs",
-    description: "Low and slow Texas-style brisket with a simple salt and pepper rub.",
-    ingredients: [
-      { name: "Whole packer brisket", amount: 12, unit: "lb" },
-      { name: "Coarse black pepper", amount: 0.25, unit: "cup" },
-      { name: "Coarse kosher salt", amount: 0.25, unit: "cup" },
-      { name: "Garlic powder", amount: 2, unit: "tbsp" },
-      { name: "Oak or hickory wood chunks", amount: 4, unit: "pieces" },
-    ],
-    steps: [
-      "Trim brisket fat cap to about 1/4 inch.",
-      "Mix pepper, salt, and garlic powder. Coat brisket generously on all sides.",
-      "Set smoker to 225°F using oak or hickory.",
-      "Place brisket fat side up. Smoke until internal temp reaches 165°F (about 6-8 hours).",
-      "Wrap tightly in butcher paper. Return to smoker.",
-      "Cook until probe-tender and internal temp is 200-203°F.",
-      "Rest wrapped in a cooler for at least 1 hour before slicing against the grain.",
-    ],
-    sides: ["Coleslaw", "Mac and Cheese", "Pickles & Onions", "Potato Salad"],
-    drinks: ["Lone Star Beer", "Bourbon (neat)", "Sweet Tea"],
-    cookCount: 0, lastCooked: null, notes: "", rating: 0, createdAt: Date.now(), source: "manual",
-  },
-  {
-    id: "r2", title: "Lemon Herb Grilled Chicken", mealType: "Main", tags: ["Chicken", "Proteins", "Grilling", "Quick Weeknight"],
-    servings: 4, prepTime: "15 min + 1 hr marinade", cookTime: "25 min",
-    description: "Bright, herbaceous grilled chicken thighs — perfect for a weeknight.",
-    ingredients: [
-      { name: "Bone-in chicken thighs", amount: 8, unit: "pieces" },
-      { name: "Lemon juice", amount: 0.33, unit: "cup" },
-      { name: "Olive oil", amount: 0.25, unit: "cup" },
-      { name: "Garlic cloves, minced", amount: 4, unit: "pieces" },
-      { name: "Fresh rosemary, chopped", amount: 2, unit: "tbsp" },
-      { name: "Fresh thyme, chopped", amount: 1, unit: "tbsp" },
-      { name: "Salt", amount: 1, unit: "tsp" },
-      { name: "Black pepper", amount: 0.5, unit: "tsp" },
-    ],
-    steps: [
-      "Whisk lemon juice, olive oil, garlic, rosemary, thyme, salt and pepper.",
-      "Coat chicken thighs in marinade. Refrigerate at least 1 hour.",
-      "Heat grill to medium-high (400°F).",
-      "Grill chicken 6-7 minutes per side until internal temp hits 165°F.",
-      "Rest 5 minutes before serving.",
-    ],
-    sides: ["Grilled Asparagus", "Rice Pilaf", "Garden Salad"],
-    drinks: ["Sauvignon Blanc", "Lemonade", "Light Lager"],
-    cookCount: 0, lastCooked: null, notes: "", rating: 0, createdAt: Date.now() - 100000, source: "manual",
-  },
-  {
-    id: "r3", title: "Homemade Pasta Bolognese", mealType: "Main", tags: ["Italian", "Proteins", "Grains", "Date Night", "Comfort Food"],
-    servings: 6, prepTime: "20 min", cookTime: "2 hrs",
-    description: "Rich, meaty, slow-simmered Bolognese the way it should be made.",
-    ingredients: [
-      { name: "Ground beef (80/20)", amount: 1.5, unit: "lb" },
-      { name: "Pancetta, diced", amount: 4, unit: "oz" },
-      { name: "Yellow onion, finely diced", amount: 1, unit: "pieces" },
-      { name: "Carrots, finely diced", amount: 2, unit: "pieces" },
-      { name: "Celery stalks, finely diced", amount: 2, unit: "pieces" },
-      { name: "Garlic cloves, minced", amount: 4, unit: "pieces" },
-      { name: "Tomato paste", amount: 3, unit: "tbsp" },
-      { name: "San Marzano tomatoes (28oz can)", amount: 1, unit: "can" },
-      { name: "Dry red wine", amount: 1, unit: "cup" },
-      { name: "Whole milk", amount: 0.5, unit: "cup" },
-      { name: "Pappardelle or tagliatelle", amount: 1, unit: "lb" },
-      { name: "Parmesan, grated", amount: 0.5, unit: "cup" },
-    ],
-    steps: [
-      "Render pancetta in a Dutch oven over medium heat until crispy. Remove and set aside.",
-      "Brown ground beef in the pancetta fat. Remove and set aside.",
-      "Sauté onion, carrot, and celery in the same pot until softened, about 8 minutes.",
-      "Add garlic and tomato paste. Cook 2 minutes until paste darkens.",
-      "Deglaze with red wine, scraping up fond. Simmer until reduced by half.",
-      "Return beef and pancetta. Add crushed tomatoes and milk. Stir well.",
-      "Simmer low and slow for 1.5-2 hours, stirring occasionally.",
-      "Cook pasta to al dente. Toss with sauce. Top with Parmesan.",
-    ],
-    sides: ["Garlic Bread", "Caesar Salad", "Roasted Broccoli"],
-    drinks: ["Chianti Classico", "Barolo", "Negroni"],
-    cookCount: 0, lastCooked: null, notes: "", rating: 0, createdAt: Date.now() - 200000, source: "manual",
-  },
-];
+import {
+  normalizeRecipe, normalizeIngredient, formatAmount, addAmounts,
+  createTotal, addToTotal, formatTotal, ingredientToLine, parseIngredientsText,
+} from "./amounts";
 
 const ALL_TAGS = [
   "Brisket BBQ","Beef","Chicken","Pork","Seafood","Vegetarian",
@@ -100,7 +19,6 @@ const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sun
 // ─── Helpers ───
 const fmtDate = (ts) => ts ? new Date(ts).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}) : "Never";
 const uid = () => "r" + Math.random().toString(36).slice(2,9);
-const scaleAmt = (amount, base, target) => { const v = (amount/base)*target; return v%1===0?v:+v.toFixed(2); };
 
 // ─── Firebase helpers ───
 async function saveRecipeToDb(recipe) {
@@ -201,9 +119,10 @@ function StarRating({rating,onRate,size}) {
   );
 }
 
-function RecipeCard({recipe,onClick,collections,onTagClick}) {
+// Memoized so typing in search or opening a modal does not redraw every card.
+const RecipeCard = memo(function RecipeCard({recipe,onOpen,collectionNames,onTagClick}) {
   return (
-    <div style={css.card} onClick={onClick}
+    <div style={css.card} onClick={()=>onOpen(recipe.id)}
       onMouseEnter={e=>{e.currentTarget.style.borderColor=theme.accent;e.currentTarget.style.background=theme.surfaceHover}}
       onMouseLeave={e=>{e.currentTarget.style.borderColor=theme.border;e.currentTarget.style.background=theme.surface}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
@@ -215,8 +134,8 @@ function RecipeCard({recipe,onClick,collections,onTagClick}) {
       </div>
       <p style={{fontSize:13,color:theme.textMuted,margin:"6px 0 8px",lineHeight:1.5}}>{recipe.description}</p>
       <div>{recipe.tags.map(t=><span key={t} onClick={e=>{e.stopPropagation();if(onTagClick)onTagClick(t)}} style={{...css.tag,cursor:onTagClick?"pointer":"default"}}>{t}</span>)}</div>
-      {collections&&collections.filter(col=>col.recipeIds.includes(recipe.id)).length>0&&(
-        <div style={{marginTop:6}}>{collections.filter(col=>col.recipeIds.includes(recipe.id)).map(col=>(
+      {collectionNames&&collectionNames.length>0&&(
+        <div style={{marginTop:6}}>{collectionNames.map(col=>(
           <span key={col.id} style={{display:"inline-block",fontSize:10,fontWeight:600,padding:"2px 7px",borderRadius:3,marginRight:4,background:"rgba(196,164,78,0.12)",color:"#c4a44e",border:"1px solid rgba(196,164,78,0.25)"}}>{"📚"} {col.name}</span>
         ))}</div>
       )}
@@ -231,7 +150,7 @@ function RecipeCard({recipe,onClick,collections,onTagClick}) {
       </div>
     </div>
   );
-}
+});
 
 function RecipeDetail({recipe,onBack,onUpdate,onDelete,onAddToList,onEdit}) {
   const [servings,setServings]=useState(recipe.servings);
@@ -305,7 +224,7 @@ function RecipeDetail({recipe,onBack,onUpdate,onDelete,onAddToList,onEdit}) {
       <div style={css.section}>
         <h4 style={css.sectionTitle}>Ingredients</h4>
         {recipe.ingredients.map((ing,i)=>(
-          <div key={i} style={css.ingredientRow}><span>{ing.name}</span><span style={{color:theme.accent,fontWeight:600}}>{scaleAmt(ing.amount,recipe.servings,servings)} {ing.unit}</span></div>
+          <div key={i} style={css.ingredientRow}><span>{ing.name}</span><span style={{color:theme.accent,fontWeight:600}}>{formatAmount(ing.amount,servings/recipe.servings)} {ing.unit}</span></div>
         ))}
       </div>
       <div style={css.section}>
@@ -352,7 +271,7 @@ function RecipeFormModal({onClose,onSave,allTags,existingRecipe}) {
         servings:existingRecipe.servings||4,
         prepTime:existingRecipe.prepTime||"",
         cookTime:existingRecipe.cookTime||"",
-        ingredientsText:(existingRecipe.ingredients||[]).map(i=>`${i.amount} ${i.unit} ${i.name}`).join("\n"),
+        ingredientsText:(existingRecipe.ingredients||[]).map(ingredientToLine).join("\n"),
         stepsText:(existingRecipe.steps||[]).join("\n"),
         sidesText:(existingRecipe.sides||[]).join(", "),
         drinksText:(existingRecipe.drinks||[]).join(", "),
@@ -376,11 +295,7 @@ function RecipeFormModal({onClose,onSave,allTags,existingRecipe}) {
       servings:Number(form.servings)||4,
       prepTime:form.prepTime.trim(),
       cookTime:form.cookTime.trim(),
-      ingredients:form.ingredientsText.split("\n").filter(Boolean).map(line=>{
-        const match=line.match(/^([\d.\/]+)\s*(\w+)?\s+(.+)/);
-        if(match)return{amount:parseFloat(match[1])||1,unit:match[2]||"pieces",name:match[3]};
-        return{amount:1,unit:"pieces",name:line.trim()};
-      }),
+      ingredients:parseIngredientsText(form.ingredientsText,isEdit?existingRecipe.ingredients:[]),
       steps:form.stepsText.split("\n").filter(Boolean).map(s=>s.replace(/^\d+[\.\)]\s*/,"")),
       sides:form.sidesText.split(",").map(s=>s.trim()).filter(Boolean),
       drinks:form.drinksText.split(",").map(s=>s.trim()).filter(Boolean),
@@ -490,10 +405,11 @@ function ImportModal({onClose,onSave}) {
       tags:[...new Set(toMerge.flatMap(r=>r.tags||[]))],
       ingredients:(()=>{
         const map={};
-        toMerge.forEach(r=>(r.ingredients||[]).forEach(ing=>{
-          const key=(ing.name||"").toLowerCase().trim()+"|"+(ing.unit||"").toLowerCase().trim();
-          if(map[key]){map[key].amount=(map[key].amount||0)+(ing.amount||0);}
-          else{map[key]={name:ing.name,amount:ing.amount||0,unit:ing.unit||""};}
+        toMerge.forEach(r=>(r.ingredients||[]).forEach(raw=>{
+          const ing=normalizeIngredient(raw);
+          const key=ing.name.toLowerCase()+"|"+ing.unit.toLowerCase();
+          if(map[key]){map[key].amount=addAmounts(map[key].amount,ing.amount);}
+          else{map[key]=ing;}
         }));
         return Object.values(map);
       })(),
@@ -512,13 +428,11 @@ function ImportModal({onClose,onSave}) {
   const handleImport=()=>{
     parsedList.forEach((parsed,idx)=>{
       if(!selected[idx])return;
-      const recipe={
+      const recipe=normalizeRecipe({
         ...parsed, id:uid(), cookCount:0, lastCooked:null, notes:"", rating:0, createdAt:Date.now(), source:"import",
         mealType:parsed.mealType||"Main",
-        ingredients:parsed.ingredients||[], steps:parsed.steps||[], tags:parsed.tags||[],
-        sides:parsed.sides||[], drinks:parsed.drinks||[],
-        servings:parsed.servings||4, prepTime:parsed.prepTime||"", cookTime:parsed.cookTime||"",
-      };
+        prepTime:parsed.prepTime||"", cookTime:parsed.cookTime||"",
+      });
       onSave(recipe);
     });
     onClose();
@@ -578,12 +492,12 @@ function ShoppingList({recipes,shoppingRecipes,onRemove,onClear}) {
       const scale=(targetServings||r.servings)/r.servings;
       r.ingredients.forEach(ing=>{
         const key=`${ing.name.toLowerCase()}|${ing.unit}`;
-        if(!map[key])map[key]={name:ing.name,unit:ing.unit,amount:0,from:[]};
-        map[key].amount+=ing.amount*scale;
+        if(!map[key])map[key]={name:ing.name,unit:ing.unit,total:createTotal(),from:[]};
+        addToTotal(map[key].total,ing.amount,scale);
         if(!map[key].from.includes(r.title))map[key].from.push(r.title);
       });
     });
-    return Object.values(map).map(item=>({...item,amount:item.amount%1===0?item.amount:+item.amount.toFixed(2)}));
+    return Object.values(map).map(({total,...item})=>({...item,amount:formatTotal(total)}));
   },[recipes,shoppingRecipes]);
 
   const toggle=(i)=>setChecked(p=>({...p,[i]:!p[i]}));
@@ -874,15 +788,12 @@ export default function App() {
   // Real-time listener for recipes
   useEffect(()=>{
     const unsub = onSnapshot(collection(db, "recipes"), (snapshot) => {
-      if (snapshot.empty && !loaded) {
-        SEED_RECIPES.forEach(r => saveRecipeToDb(r));
-        setRecipes(SEED_RECIPES);
-      } else {
-        const docs = snapshot.docs.map(d => d.data());
-        setRecipes(docs);
-      }
+      // The copy saved on this device answers first, then the server. An empty
+      // saved copy only means nothing is stored here yet, so keep waiting.
+      if (snapshot.empty && snapshot.metadata.fromCache) return;
+      setRecipes(snapshot.docs.map(d => normalizeRecipe(d.data())));
       setLoaded(true);
-    });
+    }, (err) => { console.error("Recipe sync failed:", err); setLoaded(true); });
     return () => unsub();
   },[]);
 
@@ -920,14 +831,28 @@ export default function App() {
   const toggleTag=(t)=>setActiveTags(p=>p.includes(t)?p.filter(x=>x!==t):[...p,t]);
   const allTags=useMemo(()=>{const s=new Set(ALL_TAGS);recipes.forEach(r=>r.tags?.forEach(t=>s.add(t)));return[...s];},[recipes]);
 
+  // Typing stays responsive: the input updates at once, the list catches up.
+  const deferredSearch=useDeferredValue(search);
   const filtered=useMemo(()=>{
+    const q=deferredSearch.trim().toLowerCase();
     return recipes.filter(r=>{
-      const matchSearch=!search||r.title.toLowerCase().includes(search.toLowerCase())||r.description?.toLowerCase().includes(search.toLowerCase())||r.ingredients?.some(i=>i.name.toLowerCase().includes(search.toLowerCase()));
-      const matchTags=activeTags.length===0||activeTags.every(t=>r.tags?.includes(t));
+      const matchSearch=!q||r.title.toLowerCase().includes(q)||r.description.toLowerCase().includes(q)||r.ingredients.some(i=>i.name.toLowerCase().includes(q));
+      const matchTags=activeTags.length===0||activeTags.every(t=>r.tags.includes(t));
       const matchMealType=!activeMealType||r.mealType===activeMealType;
       return matchSearch&&matchTags&&matchMealType;
     });
-  },[recipes,search,activeTags,activeMealType]);
+  },[recipes,deferredSearch,activeTags,activeMealType]);
+
+  const collectionsByRecipe=useMemo(()=>{
+    const m=new Map();
+    collections.forEach(col=>(col.recipeIds||[]).forEach(id=>{
+      if(!m.has(id))m.set(id,[]);
+      m.get(id).push({id:col.id,name:col.name});
+    }));
+    return m;
+  },[collections]);
+  const openRecipe=useCallback((id)=>setSelectedId(id),[]);
+  const addTagFilter=useCallback((t)=>{setActiveTags(p=>p.includes(t)?p:[...p,t]);setShowTagFilter(true);},[]);
 
   const sortedFiltered=useMemo(()=>{
     const s=[...filtered];
@@ -1006,13 +931,6 @@ export default function App() {
     setView("shop");
   };
 
-  const handleResetData=async()=>{
-    recipes.forEach(r=>deleteRecipeFromDb(r.id));
-    SEED_RECIPES.forEach(r=>saveRecipeToDb(r));
-    clearShopping();
-    updateMealPlan({});
-  };
-
   const saveCollection=(col)=>{
     setCollections(p=>{
       const exists=p.find(c=>c.id===col.id);
@@ -1074,7 +992,6 @@ export default function App() {
 
   return (
     <div style={css.app}>
-      <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
       <header style={css.header}>
         <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",borderRadius:8,marginBottom:16,background:household==="colorado"?"rgba(200,102,62,0.15)":"rgba(91,138,181,0.18)",border:"1px solid "+(household==="colorado"?"#c8663e":"#5b8ab5")}}>
           <span style={{fontSize:20}}>📍</span>
@@ -1120,9 +1037,9 @@ export default function App() {
               if(group.length===0)return null;
               return(<div key={type||"other"} style={{marginBottom:20}}>
                 <h3 style={{fontFamily:"'Playfair Display', Georgia, serif",fontSize:16,fontWeight:600,color:"#9a8e82",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:8,paddingBottom:6,borderBottom:"1px solid #3a3330"}}>{type||"Uncategorized"} ({group.length})</h3>
-                {group.map(r=><RecipeCard key={r.id} recipe={r} onClick={()=>setSelectedId(r.id)} collections={collections} onTagClick={t=>{setActiveTags(p=>p.includes(t)?p:[...p,t]);setShowTagFilter(true)}}/>)}
+                {group.map(r=><RecipeCard key={r.id} recipe={r} onOpen={openRecipe} collectionNames={collectionsByRecipe.get(r.id)} onTagClick={addTagFilter}/>)}
               </div>);
-            })):(sortedFiltered.map(r=><RecipeCard key={r.id} recipe={r} onClick={()=>setSelectedId(r.id)} collections={collections} onTagClick={t=>{setActiveTags(p=>p.includes(t)?p:[...p,t]);setShowTagFilter(true)}}/>))}
+            })):(sortedFiltered.map(r=><RecipeCard key={r.id} recipe={r} onOpen={openRecipe} collectionNames={collectionsByRecipe.get(r.id)} onTagClick={addTagFilter}/>))}
         </div>
       ):view==="shop"?(
         <ShoppingList recipes={recipes} shoppingRecipes={shoppingRecipes} onRemove={removeFromShopping} onClear={clearShopping}/>

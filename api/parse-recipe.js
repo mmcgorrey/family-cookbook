@@ -70,7 +70,7 @@ export default async function handler(req, res) {
             role: "user",
             content: `Parse this into a JSON array of recipe objects. If there are MULTIPLE distinct dishes (a main + sides + sauces), create SEPARATE objects for each.
 
-Each object needs: title, description, mealType ("Main"/"Side"/"Appetizer"/"Dessert"/"Drink"), servings (number), prepTime, cookTime, tags (from: Beef, Chicken, Pork, Seafood, Vegetarian, Proteins, Greens, Grains, Italian, Mexican, Asian, Grilling, Smoking, Quick Weeknight, Weekend Project, Date Night, Comfort Food, Healthy, Soup/Stew, Breakfast, Dessert, Appetizer, Brisket BBQ), ingredients (array of {name, amount, unit}), steps (string array), sides (suggestions if main), drinks (pairing suggestions).
+Each object needs: title, description, mealType ("Main"/"Side"/"Appetizer"/"Dessert"/"Drink"), servings (number), prepTime, cookTime, tags (from: Beef, Chicken, Pork, Seafood, Vegetarian, Proteins, Greens, Grains, Italian, Mexican, Asian, Grilling, Smoking, Quick Weeknight, Weekend Project, Date Night, Comfort Food, Healthy, Soup/Stew, Breakfast, Dessert, Appetizer, Brisket BBQ), ingredients (array of {name, amount, unit}; amount must be a JSON number with fractions converted to decimals, e.g. 0.5 for 1/2 and 1.25 for 1 1/4; use a string only for a range such as "2-3"; use null when no amount is given, e.g. salt to taste; unit is "" when there is none), steps (string array), sides (suggestions if main), drinks (pairing suggestions).
 
 Output ONLY the JSON array, nothing else:
 

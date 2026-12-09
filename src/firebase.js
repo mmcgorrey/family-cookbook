@@ -1,5 +1,8 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "firebase/firestore";
+import {
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  collection, doc, setDoc, deleteDoc, onSnapshot,
+} from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAY2sQVTQZ5o9BLzb3CTnagqiICVtP6jDY",
@@ -11,6 +14,13 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+// Keep a copy of the cookbook on the device (IndexedDB). The app opens from
+// that copy straight away and syncs with the server in the background, instead
+// of waiting on the network every time. Changes made offline are queued and
+// sent when the connection returns. If the browser blocks on-device storage
+// (private browsing), Firestore falls back to the old in-memory behaviour.
+export const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+});
 
 export { collection, doc, setDoc, deleteDoc, onSnapshot };
