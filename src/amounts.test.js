@@ -4,6 +4,7 @@ import {
   parseQty, normalizeAmount, formatAmount, normalizeIngredient, normalizeRecipe,
   addAmounts, createTotal, addToTotal, formatTotal,
   parseIngredientLine, ingredientToLine, parseIngredientsText,
+  kitchenNumber, kitchenAmount, kitchenTotal, shortUnit, parseMinutes, totalTime,
 } from "./amounts.js";
 
 test("parseQty handles every shape found in the live data", () => {
@@ -121,4 +122,41 @@ test("editing a recipe keeps untouched ingredients exactly as they were", () => 
   const edited = parseIngredientsText(text + "\n1 cup feta", existing);
   assert.equal(edited.length, 5);
   assert.deepEqual(edited[4], { name: "feta", amount: 1, unit: "cup" });
+});
+
+
+test("kitchen fractions read the way a cook expects", () => {
+  assert.equal(kitchenNumber(1.25), "1 ¼");
+  assert.equal(kitchenNumber(0.25), "¼");
+  assert.equal(kitchenNumber(0.3333), "⅓");
+  assert.equal(kitchenNumber(0.33), "⅓");
+  assert.equal(kitchenNumber(1.5), "1 ½");
+  assert.equal(kitchenNumber(2), "2");
+  assert.equal(kitchenNumber(0.6667), "⅔");
+  assert.equal(kitchenNumber(2.99), "3");
+  assert.equal(kitchenNumber(0.4), "0.4");
+  assert.equal(kitchenNumber(0), "");
+  assert.equal(kitchenAmount("1/2", 2), "1");
+  assert.equal(kitchenAmount(1.25, 1), "1 ¼");
+  assert.equal(kitchenAmount("2-3", 1.5), "3–4 ½");
+  assert.equal(kitchenAmount("to taste", 2), "to taste");
+  assert.equal(kitchenAmount(null), "");
+  const t = createTotal(); addToTotal(t, 0.5, 1); addToTotal(t, 0.25, 1); addToTotal(t, "to taste", 1);
+  assert.equal(kitchenTotal(t), "¾ + to taste");
+});
+
+test("units and times shorten cleanly", () => {
+  assert.equal(shortUnit("tablespoons"), "tbsp");
+  assert.equal(shortUnit("Teaspoon"), "tsp");
+  assert.equal(shortUnit("pounds"), "lb");
+  assert.equal(shortUnit("cup"), "cup");
+  assert.equal(shortUnit(""), "");
+  assert.equal(parseMinutes("20 minutes"), 20);
+  assert.equal(parseMinutes("1 hr 15 min"), 75);
+  assert.equal(parseMinutes("12-14 hrs"), 840);
+  assert.equal(parseMinutes(""), null);
+  assert.equal(parseMinutes("overnight"), null);
+  assert.equal(totalTime({ prepTime: "20 minutes", cookTime: "20 minutes" }), "40 min");
+  assert.equal(totalTime({ prepTime: "30 min", cookTime: "1 hour" }), "1 hr 30 min");
+  assert.equal(totalTime({ prepTime: "", cookTime: "" }), "");
 });

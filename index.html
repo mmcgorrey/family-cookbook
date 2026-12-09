@@ -2,17 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#1a1714" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#171310" />
     <title>McGorrey Family Cookbook</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
-    <!-- Fonts start loading with the page (not after the recipes render) and never block it. -->
+    <!-- Home screen app: icon, name, and full-screen launch without browser bars. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Cookbook" />
+    <!-- Fonts start loading with the page and never block it. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
     <style>
-      html,body{margin:0;padding:0;background:#1a1714;}
-      .boot{font-family:'DM Sans','Segoe UI',sans-serif;color:#9a8e82;font-size:16px;display:flex;align-items:center;justify-content:center;min-height:60vh;margin:0;}
+      html,body{margin:0;padding:0;background:#171310;}
+      .boot{font-family:'Inter',system-ui,sans-serif;color:#b3a596;font-size:16px;display:flex;align-items:center;justify-content:center;min-height:60vh;margin:0;}
     </style>
   </head>
   <body>

@@ -201,3 +201,81 @@ export function parseIngredientsText(text, existing = []) {
     .map((l) => originals.get(l) || parseIngredientLine(l))
     .filter(Boolean);
 }
+
+// ─── Kitchen display ───
+// Cooks read "1 ¼ cup", not "1.25 cup". These are display-only; stored
+// amounts stay plain numbers.
+
+const KITCHEN_FRACTIONS = [
+  [1 / 8, "⅛"], [1 / 4, "¼"], [1 / 3, "⅓"], [3 / 8, "⅜"], [1 / 2, "½"],
+  [5 / 8, "⅝"], [2 / 3, "⅔"], [3 / 4, "¾"], [7 / 8, "⅞"],
+];
+
+export function kitchenNumber(n) {
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const whole = Math.floor(n + 1e-9);
+  const frac = n - whole;
+  if (frac < 0.02) return String(whole);
+  if (frac > 0.98) return String(whole + 1);
+  for (const [value, glyph] of KITCHEN_FRACTIONS) {
+    if (Math.abs(frac - value) < 0.02) return whole ? `${whole} ${glyph}` : glyph;
+  }
+  return fmt(n);
+}
+
+/** Like formatAmount, but with kitchen fractions. */
+export function kitchenAmount(amount, factor = 1) {
+  const a = normalizeAmount(amount);
+  if (a === null) return "";
+  const f = Number.isFinite(factor) && factor > 0 ? factor : 1;
+  if (typeof a === "number") return kitchenNumber(a * f);
+  const range = a.match(RANGE_RE);
+  if (range) {
+    const lo = parseQty(range[1]);
+    const hi = parseQty(range[2]);
+    if (lo !== null && hi !== null) return `${kitchenNumber(lo * f)}–${kitchenNumber(hi * f)}`;
+  }
+  return a;
+}
+
+export function kitchenTotal(total) {
+  const parts = [];
+  if (total.sum > 0) parts.push(kitchenNumber(total.sum));
+  parts.push(...total.extras);
+  return parts.join(" + ");
+}
+
+const UNIT_ABBREVIATIONS = {
+  tablespoon: "tbsp", tablespoons: "tbsp", teaspoon: "tsp", teaspoons: "tsp",
+  pound: "lb", pounds: "lb", ounce: "oz", ounces: "oz",
+};
+export function shortUnit(unit) {
+  const u = String(unit ?? "").trim();
+  return UNIT_ABBREVIATIONS[u.toLowerCase()] || u;
+}
+
+/** "20 minutes" + "1 hr 15 min" -> minutes, or null when it can't be read. */
+export function parseMinutes(text) {
+  const s = String(text ?? "").toLowerCase();
+  if (!s.trim()) return null;
+  let total = 0;
+  let found = false;
+  const h = s.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/);
+  const m = s.match(/(\d+(?:\.\d+)?)\s*(?:m|min|mins|minute|minutes)\b/);
+  if (h) { total += parseFloat(h[1]) * 60; found = true; }
+  if (m) { total += parseFloat(m[1]); found = true; }
+  return found ? Math.round(total) : null;
+}
+export function formatMinutes(mins) {
+  if (!Number.isFinite(mins) || mins <= 0) return "";
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m ? `${h} hr ${m} min` : `${h} hr`;
+}
+export function totalTime(recipe) {
+  const prep = parseMinutes(recipe.prepTime);
+  const cook = parseMinutes(recipe.cookTime);
+  if (prep === null && cook === null) return "";
+  return formatMinutes((prep || 0) + (cook || 0));
+}

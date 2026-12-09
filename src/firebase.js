@@ -1,7 +1,7 @@
 import { initializeApp } from "firebase/app";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, setDoc, deleteDoc, onSnapshot,
+  collection, doc, setDoc, deleteDoc, addDoc, onSnapshot,
 } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -23,4 +23,4 @@ export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 
-export { collection, doc, setDoc, deleteDoc, onSnapshot };
+export { collection, doc, setDoc, deleteDoc, addDoc, onSnapshot };
